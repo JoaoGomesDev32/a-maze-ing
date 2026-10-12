@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from config_parser import ConfigError, read_pairs
+from config_parser import ConfigError, build_config, read_pairs
 
 
 def test_missing_file(tmp_path: Path) -> None:
@@ -60,3 +60,37 @@ def test_binary_file(tmp_path: Path) -> None:
     cfg.write_bytes(b"\xff\xfe\x00\x80")
     with pytest.raises(ConfigError):
         read_pairs(str(cfg))
+
+
+VALID = {
+    "WIDTH": "20", "HEIGHT": "15", "ENTRY": "0,0", "EXIT": "19,14",
+    "OUTPUT_FILE": "maze.txt", "PERFECT": "True",
+}
+
+
+def test_valid_config() -> None:
+    cfg = build_config(VALID)
+    assert (cfg.width, cfg.height) == (20, 15)
+    assert cfg.exit_ == (19, 14)
+    assert cfg.perfect is True
+    assert cfg.seed is None
+
+
+def test_missing_key_is_named() -> None:
+    pairs = dict(VALID)
+    del pairs["EXIT"]
+    with pytest.raises(ConfigError) as info:
+        build_config(pairs)
+        assert "EXIT" in str(info.value)
+
+
+@pytest.mark.parametrize("key, value", [
+    ("WIDTH", "0"), ("WIDTH", "abc"), ("WIDTH", "1.5"), ("WIDTH", ""),
+    ("WIDTH", "501"), ("HEIGHT", "-3"),
+    ("ENTRY", "1"), ("ENTRY", "a,b"), ("ENTRY", "1,2,3"),
+    ("ENTRY", "20,0"), ("EXIT", "0,15"), ("EXIT", "0,0"),
+    ("PERFECT", "maybe"), ("OUTPUT_FILE", ""), ("SEED", "x"),
+])
+def test_invalid_values(key: str, value: str) -> None:
+    with pytest.raises(ConfigError):
+        build_config({**VALID, key: value})
