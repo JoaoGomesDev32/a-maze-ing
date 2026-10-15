@@ -1,0 +1,71 @@
+from pathlib import Path
+
+import pytest
+
+import a_maze_ing
+from a_maze_ing import main
+from config_parser import Config
+
+
+class FakeMaze:
+    """Gerador falso, para testar a app sem o engine."""
+
+    grid = [[13, 7]]
+    pattern_cells: set[tuple[int, int]] = set()
+
+    def generate(self) -> None:
+        """Não faz nada."""
+
+    def solve(self) -> str:
+        """Caminho fixo."""
+        return "E"
+
+
+def test_wrong_argument_count() -> None:
+    assert main(["a_maze_ing.py"]) == 1
+
+
+def test_missing_config(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["a_maze_ing.py", "nope.txt"]) == 1
+    assert "cannot read" in capsys.readouterr().err
+
+
+def test_menu_and_output(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    out = tmp_path / "o.txt"
+    cfg = tmp_path / "c.txt"
+    cfg.write_text(
+        f"WIDTH=2\nHEIGHT=1\nENTRY=0,0\nEXIT=1,0\n"
+        f"OUTPUT_FILE={out}\nPERFECT=True\n"
+    )
+    monkeypatch.setattr(a_maze_ing, "make_maze",
+                        lambda config, seed: FakeMaze())
+    answers = iter(["2", "3", "9", "4"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+    assert main(["a_maze_ing.py", str(cfg)]) == 0
+    assert out.read_text() == "D7\n\n0,0\n1,0\nE\n"
+
+
+def test_regenerate_calls_make_maze_again(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    out = tmp_path / "o.txt"
+    cfg = tmp_path / "c.txt"
+    cfg.write_text(
+        f"WIDTH=2\nHEIGHT=1\nENTRY=0,0\nEXIT=1,0\n"
+        f"OUTPUT_FILE={out}\nPERFECT=True\n"
+    )
+    seeds: list[int | None] = []
+
+    def fake_make(config: Config, seed: int | None) -> FakeMaze:
+        seeds.append(seed)
+        return FakeMaze()
+
+    monkeypatch.setattr(a_maze_ing, "make_maze", fake_make)
+    answers = iter(["1", "4"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+    assert main(["a_maze_ing.py", str(cfg)]) == 0
+    assert len(seeds) == 2
+    assert seeds[0] is None
+    assert isinstance(seeds[1], int)
