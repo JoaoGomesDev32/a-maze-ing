@@ -8,19 +8,29 @@ DIRS: dict[int, tuple[int, int]] = {
 }
 OPPOSITE: dict[int, int] = {N: S, S: N, E: W, W: E}
 LETTERS: dict[int, str] = {N: "N", E: "E", S: "S", W: "W"}
+PATTERN_42: list[str] = [
+    "#.#.###",
+    "#.#...#",
+    "###.###",
+    "..#.#..",
+    "..#.###",
+]
 
 
 class MazeGenerator:
     """Generate a maze"""
 
     def __init__(self, width: int, height: int,
+                 perfect: bool = True,
                  seed: int | None = None) -> None:
         self.width = width
         self.height = height
+        self.perfect = perfect
         self.rng = random.Random(seed)
         self.grid: list[list[int]] = [
             [15] * width for _ in range(height)
         ]
+        self.pattern: set[tuple[int, int]] = set()
 
     def in_bounds(self, x: int, y: int) -> bool:
         """Return True if (x, y) is inside the maze"""
@@ -40,10 +50,67 @@ class MazeGenerator:
         self.grid[y][x] &= ~d
         self.grid[ny][nx] &= ~OPPOSITE[d]
 
+    def add_wall(self, x: int, y: int, d: int) -> None:
+        """Close the wall of cell (x, y) in direction of d, on both sides"""
+        dx, dy = DIRS[d]
+        nx, ny = x + dx, y + dy
+        if not self.in_bounds(nx, ny):
+            return
+        self.grid[y][x] |= d
+        self.grid[ny][nx] |= OPPOSITE[d]
+
+    def _is_dead_end(self, x: int, y: int) -> bool:
+        """Return True if (x, y) is a dead end outside the '42 pattern"""
+        if (x, y) in self.pattern:
+            return False
+        open_walls = 4 - bin(self.grid[y][x]).count("1")
+        return open_walls == 1
+    
+    def _block_open(self, bx: int, by: int) -> bool:
+        """Return True if the 3x3 block with top left (bx, by) has no inner wall"""
+        for y in range(by, by + 3):
+            for x in range(bx, bx +3):
+                if not self.in_bounds(x, y):
+                    return False
+                if x < bx + 2 and self.has_wall(x, y, E):
+                    return False
+                if y < by + 2 and self.has_wall(x, y, S):
+                    return False
+        return True
+    
+    def _creates_open_area(self, x: int, y: int) -> bool:
+        """Return True if any 3x3 block containing (x, y) is fully open"""
+        for by in range(y - 2, y + 1):
+            for bx in range(x - 2, x + 1):
+                if self._block_open(bx, by):
+                    return True
+        return False
+
+    def _pattern_cells(self) -> set[tuple[int, int]]:
+        """Return the (x, y) cells of the '42' pattern.
+        Returns an empty set if the maze is too small to fit it."""
+
+        p_w = len(PATTERN_42[0])
+        p_h = len(PATTERN_42)
+        ox = self.width // 2 - p_w // 2
+        oy = self.height // 2 - p_h // 2
+        if (ox < 1 or oy < 1
+                or ox + p_w > self.width - 1
+                or oy + p_h > self.height - 1):
+            return set()
+        cells: set[tuple[int, int]] = set()
+        for row, line in enumerate(PATTERN_42):
+            for col, char in enumerate(line):
+                if char == "#":
+                    cells.add((ox + col, oy + row))
+        return cells
+
     def generate(self) -> None:
         """Create a perfect maze with an iterative DFS"""
+        self.grid = [[15] * self.width for _ in range(self.height)]
+        self.pattern = self._pattern_cells()
         start = (0, 0)
-        visited: set[tuple[int, int]] = {start}
+        visited: set[tuple[int, int]] = {start} | self.pattern
         stack: list[tuple[int, int]] = [start]
         while stack:
             x, y = stack[-1]
@@ -59,10 +126,54 @@ class MazeGenerator:
             self.remove_wall(x, y, d)
             visited.add((nx, ny))
             stack.append((nx, ny))
+        if not self.perfect:
+            self.braid()
+
+    def braid(self) -> None:
+        """Open extra walls to remove dead ends and create loops"""
+        dead_ends = [
+            (x, y)
+            for y in range(self.height)
+            for x in range(self.width)
+            if self._is_dead_end(x, y)
+        ]
+        self.rng.shuffle(dead_ends)
+        for x, y in dead_ends:
+            if not self._is_dead_end(x, y):
+                continue
+            options: list[tuple[int, int, int]] = []
+            for d, (dx, dy) in DIRS.items():
+                nx, ny = x + dx, y + dy
+                if (self.in_bounds(nx, ny) and self.has_wall(x, y, d)
+                        and (nx, ny) not in self.pattern):
+                    options.append((d, nx, ny))
+            self.rng.shuffle(options)
+            options.sort(key=lambda o: not self._is_dead_end(o[1], o[2]))
+            for d, nx, ny in options:
+                self.remove_wall(x, y, d)
+                if self._creates_open_area(x, y):
+                    self.add_wall(x, y, d)
+                else:
+                    break
 
     def solve(self, start: tuple[int, int], end: tuple[int, int]) -> str:
-        """Return the shortest path from start to end as N/E/S/W letters."""
-        parent: dict[tuple[int, int], tuple [tuple[int, int], int]] = {}
+        """Return the shortest path from start to end as N/E/S/W letters.
+        Args:
+            start: Starting cell (x, y)
+            end: Target cell (x, y)
+            
+        Returns:
+            The path as a string of N/E/S/W letters
+            
+        Raises:
+            ValueError: If start or end is outside the maze or inside the '42' pattern
+            """
+        for cell in (start, end):
+            if not self.in_bounds(cell[0], cell[1]):
+                raise ValueError(f"{cell} is outside the maze")
+            if cell in self.pattern:
+                raise ValueError(f"{cell} is inside the '42' pattern")
+        parent: dict[tuple[int, int], tuple[tuple[int, int], int]] = {}
         seen: set[tuple[int, int]] = {start}
         queue: deque[tuple[int, int]] = deque([start])
         while queue:

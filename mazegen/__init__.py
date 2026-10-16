@@ -8,3 +8,5 @@ def __init__(self, width: int, height: int,
     self.grid: list[list[int]] = [
         [15] * width for _ in range(height)
     ]
+    
+
