@@ -1,7 +1,7 @@
 from mazegen import MazeGenerator
 from output_writer import write_output
 
-m = MazeGenerator(20, 15, seed=42)
+m = MazeGenerator(20, 15, perfect=True, seed=123)
 m.generate()
 entry = (0, 0)
 exit_ = (19, 14)
