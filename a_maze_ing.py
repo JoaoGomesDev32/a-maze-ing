@@ -1,6 +1,7 @@
 """Programa principal do A-Maze-ing"""
 
 
+from mazegen import MazeGenerator
 import random
 import sys
 from typing import Protocol
@@ -22,19 +23,40 @@ MENU = (
 class Maze(Protocol):
     """O que a app precisa de um gerador."""
 
-    grid: list[list[int]]
-    pattern_cells: set[tuple[int, int]]
+    @property
+    def grid(self) -> list[list[int]]: ...
 
-    def generate(self) -> None:
-        pass
+    @property
+    def pattern(self) -> set[tuple[int, int]]: ...
+
+    def solve(self) -> str: ...
+
+
+class _Engine:
+    """Adapta o MazeGenerator ao Protocol Maze."""
+
+    def __init__(self, config: Config, seed: int | None) -> None:
+        self._gen = MazeGenerator(config.width, config.height,
+                                 perfect=config, seed=seed)
+        self._entry = config.entry
+        self._exit = config.exit_
+        self._gen.generate()
+
+    @property
+    def grid(self) -> list[list[int]]:
+        return self._gen.grid
+
+    @property
+    def pattern(self) -> set[tuple[int, int]]:
+        return self._gen.pattern
 
     def solve(self) -> str:
-        pass
+        return self._gen.solve(self._entry, self._exit)
 
 
 def make_maze(config: Config, seed: int | None) -> Maze:
-    """ÚNICO ponto que conhece a classe do engine. Ajustar..."""
-    raise NotImplementedError("connect MazeGenerator here")
+    """ÚNICO ponto que conhece a classe do engine."""
+    return _Engine(config, seed)
 
 
 def build_maze(config: Config, seed: int | None) -> tuple[Maze, str]:
@@ -49,13 +71,13 @@ def build_maze(config: Config, seed: int | None) -> tuple[Maze, str]:
 def run(config: Config) -> None:
     """Gera, grava o arquivo, desenha e roda o menu"""
     maze, solution = build_maze(config, config.seed)
-    if not maze.pattern_cells:
+    if not maze.pattern:
         print("Warning maze too small, '42' pattern omitted.",
               file=sys.stderr)
     color, show_path = 0, False
     while True:
         canvas = build_canvas(maze.grid, config.entry, config.exit_,
-                              solution, show_path, maze.pattern_cells)
+                              solution, show_path, maze.pattern)
         print(render(canvas, WALL_COLORS[color]))
         print(MENU)
         try:
