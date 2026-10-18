@@ -5,11 +5,11 @@ from mazegen.generator import E, MazeGenerator, N, S, W
 Grid = list[list[int]]
 
 
-def make_grid(width: int, height: int, seed: int = 1) -> Grid:
+def make_gen(width: int, height: int, seed: int = 1) -> MazeGenerator:
     """Gera um labirinto e devolve o grid."""
     gen = MazeGenerator(width, height, seed=seed)
     gen.generate()
-    return gen.grid
+    return gen
 
 
 def count_passages(grid: Grid) -> int:
@@ -52,17 +52,18 @@ SIZES = [(1, 1), (2, 2), (10, 8), (25, 25)]
 
 @pytest.mark.parametrize("width, height", SIZES)
 def test_perfect_has_n_minus_1_passages(width: int, height: int) -> None:
-    grid = make_grid(width, height)
-    assert count_passages(grid) == width * height - 1
+    gen = make_gen(width, height)
+    free = width * height - len(gen.pattern)
+    assert count_passages(gen.grid) == free - 1
 
 
 def test_same_seed_same_maze() -> None:
-    assert make_grid(10, 8, seed=7) == make_grid(10, 8, seed=7)
+    assert make_gen(10, 8, seed=7).grid == make_gen(10, 8, seed=7).grid
 
 
 @pytest.mark.parametrize("width, height", SIZES)
 def test_walls_coherent_and_borders_closed(width: int, height: int) -> None:
-    grid = make_grid(width, height)
+    grid = make_gen(width, height).grid
     for y in range(height):
         for x in range(width):
             cell = grid[y][x]
@@ -79,7 +80,26 @@ def test_walls_coherent_and_borders_closed(width: int, height: int) -> None:
 
 
 def test_generate_twice_stays_perfect() -> None:
-    gen = MazeGenerator(10, 8, seed=1)
+    gen = make_gen(10, 8)
     gen.generate()
-    gen.generate()
-    assert count_passages(gen.grid) == 10 * 8 - 1
+    free = 10 * 8 - len(gen.pattern)
+    assert count_passages(gen.grid) == free - 1
+
+
+def test_pattern_fits_from_9x7() -> None:
+    assert len(make_gen(9, 7).pattern) == 20
+    assert make_gen(8, 7).pattern == set()
+    assert make_gen(9, 6).pattern == set()
+
+
+def test_pattern_cells_are_fully_closed() -> None:
+    gen = make_gen(20, 15)
+    assert gen.pattern
+    assert all(gen.grid[y][x] == 15 for x, y in gen.pattern)
+
+
+def test_non_perfect_has_no_open_3x3() -> None:
+    for seed in range(1, 21):
+        gen = MazeGenerator(20, 15, perfect=False, seed=seed)
+        gen.generate()
+        assert not has_open_3x3(gen.grid)
