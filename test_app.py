@@ -11,7 +11,7 @@ class FakeMaze:
     """Gerador falso, para testar a app sem o engine."""
 
     grid = [[13, 7]]
-    pattern_cells: set[tuple[int, int]] = set()
+    pattern: set[tuple[int, int]] = set()
 
     def generate(self) -> None:
         """Não faz nada."""
