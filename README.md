@@ -64,6 +64,8 @@ One `KEY=VALUE` pair per line. Blank lines and lines starting with `#` are ignor
 | `PERFECT` | yes | `True` or `False` (any capitalisation) | `PERFECT=True` |
 | `SEED` | no | Integer seed; without it the maze is random | `SEED=42` |
 
+With `PERFECT=False`, the maze must be large enough to contain at least two loops; very small sizes (e.g. 2x2, 1xN) are rejected with an error. Furthermore, the entry and exit cannot be inside the "42".
+
 Errors reported with a clear message: file missing, a directory, not valid text; line without `=`; empty or duplicated key; missing required key; non-integer or out-of-range values; malformed coordinates; entry equal to exit; invalid `PERFECT`.
 
 The default file is `config.txt` at the root of the repository.
@@ -78,22 +80,34 @@ is open.
 
 ## Maze generation algorithm
 
-TODO (aimalasi): algorithm used for the perfect maze, how the "42" pattern
-is carved, and how the non-perfect (Pac-Man) mode is built from it.
+### Perfect maze: randomized depth-first search (recursive backtracker)
+
+The maze starts with every wall closed. From cell (0, 0), the generator repeatedly moves to a random unvisited neighbour, removing the wall between the two cells. When it reaches a cell with no unvisited neighbours, it backtracks along its path until it finds one that has some. When it is back at the start with nothing left to visit, every cell is connected.
+
+Because a wall is only removed towards a cell that has never been visited, no loop can form: the result is a perfect maze, with exactly one path between any two cells. The search uses an explicit stack instead of recursion, so large mazes do not hit Python's recursion limit.
+
+The cells of the "42" pattern are marked as visited before the search starts, so the algorithm routes around them and they stay fully closed. If the maze is too small to fit the pattern with a free border around it, the pattern is omitted and a warning is printed on the console.
+
+### Pac-Man mode (`PERFECT=False`): braiding
+
+The generator first builds a perfect maze, then removes its dead ends: for each dead end, it opens one more wall, preferring a neighbour that is also a dead end (fixing two at once). Each opened wall creates a loop. A wall is never opened into the "42" pattern or through the outer border, and any opening that would create a fully open 3x3 area is undone. If the maze is too small to contain at least two loops, generation raises an error.
+
+With the default settings this produces boards with no real dead ends (only the cells enclosed by the "42" shape remain, which are tolerated). This meets the 'no dead-end' bonus; maze_analyzer.py reports these boards as perfectly braided.
+
+### Shortest path: breadth-first search
+
+The solution is found with BFS, which explores the maze in rings of increasing distance from the entry, so the first time it reaches the exit it has used a shortest path. The path is returned as a string of `N`, `E`, `S`, `W` letters.
 
 ### Why this algorithm
 
-TODO (aimalasi): reasons for the choice and the alternatives considered.
+- **Simple and easy to explain**: the whole idea fits in a few lines.
+- **Long, winding corridors**: DFS produces mazes that are interesting to solve, with fewer dead ends than other algorithms.
+- **Reproducible**: all random choices come from one `random.Random(seed)` instance, so the same seed always gives the same maze.
+- **A good base for Pac-Man mode**: braiding a perfect maze gives full control over loops and dead ends.
 
-The shortest path is computed with a breadth-first search (BFS), which
-explores the maze level by level and therefore finds the shortest path first.
+## Reusable codmodule: `mazegen`
 
-## Reusable code
-
-The `mazegen` package (`mazegen/generator.py`) contains the whole generation
-logic in a single class, `MazeGenerator`, with no dependencies outside the
-standard library. The program (`a_maze_ing.py`) only talks to it through one
-function, `make_maze`.
+The `mazegen` package (`mazegen/generator.py`) contains the whole generation logic in a single class, `MazeGenerator`, with no dependencies outside the standard library. It does not read config files, print, or write files. The program (`a_maze_ing.py`) only talks to it through one function, `make_maze`.
 
 Build and install:
 
@@ -102,19 +116,40 @@ python -m build                              # creates dist/
 pip install mazegen-1.0.0-py3-none-any.whl   # the wheel is also at the repo root
 ```
 
-Basic example (TODO: update when the final constructor is merged):
+### Basic example
 
 ```python
 from mazegen import MazeGenerator
 
-maze = MazeGenerator(20, 15, seed=42)   # custom size and seed
+maze = MazeGenerator(20, 15)   # 20x15 maze, random each run
 maze.generate()
-maze.grid                                # list of rows, bits as described above
 path = maze.solve((0, 0), (19, 14))      # e.g. "ESSEN..."
 ```
 
-TODO: document `entry`, `exit_`, `perfect` and `pattern_cells` once the API
-is final, and what happens when `generate()` is called twice.
+### Custom parameters
+
+```python
+maze = MazeGenerator(
+  30, 20,    # width, height (in cells)
+  perfect=False,    # True: perfect maze, False: Pac-Man board
+  seed=42,    # same seed -> same maze; None -> random
+)
+maze.generate()
+```
+
+Calling `generate()` again builds a new maze from scratch; the sequence of mazes is still reproducible from the seed.
+
+### Accessing the structure and a solution
+
+- `maze.grid`: list of rows, accessed as `maze.grid[y][x]`. Each cell is an integer from 0 to 15 where each bit is a closed wall: North = 1, East = 2, South = 4, West = 8 (`from mazegen.generator import N, E, S, W`).
+- `maze.pattern`: set of `(x, y)` cells forming the "42" (empty if the maze is too small for it).
+- `maze.has_wall(x, y, d)`: `True` if cell `(x, y)` has a wall in direction `d`.
+- `maze.solve(start, end)`: shortest path between two cells as a string of `N`, `E`, `S`, `W` letters (`""` if `start == end`).
+
+### Errors
+
+- `generate()` raises `ValueError` if `perfect=False` and the maze is too small to contain at least two loops.
+- `solve()` raises `ValueError` if `start` or `end` is outside the maze or inside the "42" pattern.
 
 The configuration parser, the writer and the renderer are reusable too but
 are not part of the package.
@@ -159,7 +194,7 @@ are not part of the package.
 - Lint was not run before every commit, so errors accumulated.
 - TODO: final retrospective.
 
-**Tools**: Python 3.12, flake8, mypy, pytest, setuptools/build, Git and
+**Tools**: Python 3.10+, flake8, mypy, pytest, setuptools/build, Git and
 GitHub, GNU Make, VS Code (WSL), the provided `maze_analyzer.py`.
 
 ## Resources
