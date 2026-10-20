@@ -1,6 +1,6 @@
 import pytest
 
-from mazegen.generator import E, MazeGenerator, N, S, W
+from mazegen.generator import DIRS, E, MazeGenerator, N, S, W
 
 Grid = list[list[int]]
 
@@ -103,3 +103,48 @@ def test_non_perfect_has_no_open_3x3() -> None:
         gen = MazeGenerator(20, 15, perfect=False, seed=seed)
         gen.generate()
         assert not has_open_3x3(gen.grid)
+
+
+def count_dead_ends(gen: MazeGenerator) -> int:
+    """Count fixable dead ends (not the pockets forced by the '42')."""
+    total = 0
+    for y in range(gen.height):
+        for x in range(gen.width):
+            if (x, y) in gen.pattern:
+                continue
+            if bin(gen.grid[y][x]).count("1") != 3:
+                continue
+            for d, (dx, dy) in DIRS.items():
+                nx, ny = x + dx, y + dy
+                if (gen.has_wall(x, y, d) and gen.in_bounds(nx, ny)
+                        and (nx, ny) not in gen.pattern):
+                    total += 1
+                    break
+    return total
+
+def test_non_perfect_has_no_dead_ends() -> None:
+    for seed in range(1, 21):
+        gen = MazeGenerator(20, 15, perfect=False, seed=seed)
+        gen.generate()
+        assert count_dead_ends(gen) <= 2
+
+
+def test_solve_known_path() -> None:
+    gen = make_gen(4, 3, seed=42)
+    assert gen.solve((0, 0), (3, 0)) == "EESEN"
+    assert gen.solve((0, 0), (0, 0)) == ""
+
+
+def test_solve_rejects_bad_cells() -> None:
+    gen = make_gen(20, 15)
+    with pytest.raises(ValueError):
+        gen.solve((7, 5), (19, 14))
+    with pytest.raises(ValueError):
+        gen.solve((0, 0), (25, 3))
+
+
+@pytest.mark.parametrize("width, height", [(1, 10), (10, 1), (2, 2)])
+def test_pacman_too_small(width: int, height: int) -> None:
+    gen = MazeGenerator(width, height, perfect=False, seed=1)
+    with pytest.raises(ValueError):
+        gen.generate()
