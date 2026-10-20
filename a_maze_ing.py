@@ -85,7 +85,10 @@ def run(config: Config) -> None:
         except EOFError:
             break
         if choice == "1":
-            maze, solution = build_maze(config, random.randrange(2**32))
+            try:
+                maze, solution = build_maze(config, random.randrange(2**32))
+            except ValueError as error:
+                print(f"Error: {error}", file=sys.stderr)
         elif choice == "2":
             show_path = not show_path
         elif choice == "3":
