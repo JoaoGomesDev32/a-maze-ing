@@ -122,6 +122,7 @@ def count_dead_ends(gen: MazeGenerator) -> int:
                     break
     return total
 
+
 def test_non_perfect_has_no_dead_ends() -> None:
     for seed in range(1, 21):
         gen = MazeGenerator(20, 15, perfect=False, seed=seed)
@@ -146,5 +147,37 @@ def test_solve_rejects_bad_cells() -> None:
 @pytest.mark.parametrize("width, height", [(1, 10), (10, 1), (2, 2)])
 def test_pacman_too_small(width: int, height: int) -> None:
     gen = MazeGenerator(width, height, perfect=False, seed=1)
+    with pytest.raises(ValueError):
+        gen.generate()
+
+
+@pytest.mark.parametrize("perfect", [True, False])
+@pytest.mark.parametrize("width, height", [
+    (1, 1), (1, 10), (10, 1), (2, 2), (3, 3), (5, 4),
+])
+def test_tiny_mazes_never_crash(
+        width: int, height: int, perfect: bool
+) -> None:
+    gen = MazeGenerator(width, height, perfect=perfect, seed=42)
+    try:
+        gen.generate()
+    except ValueError:
+        assert not perfect
+        return
+    path = gen.solve((0, 0), (width - 1, height - 1))
+    assert set(path) <= set("NESW")
+
+
+def test_solve_rejects_cells_outside_or_in_pattern() -> None:
+    gen = make_gen(20, 15)
+    with pytest.raises(ValueError):
+        gen.solve((25, 3), (19, 14))
+    inside = next(iter(gen.pattern))
+    with pytest.raises(ValueError):
+        gen.solve(inside, (19, 14))
+
+
+def test_playable_mode_rejects_tiny_maze() -> None:
+    gen = MazeGenerator(2, 2, perfect=False, seed=1)
     with pytest.raises(ValueError):
         gen.generate()
