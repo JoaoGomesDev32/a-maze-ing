@@ -65,11 +65,12 @@ class MazeGenerator:
             return False
         open_walls = 4 - bin(self.grid[y][x]).count("1")
         return open_walls == 1
-    
+
     def _block_open(self, bx: int, by: int) -> bool:
-        """Return True if the 3x3 block with top left (bx, by) has no inner wall"""
+        """Return True if the 3x3 block with top left (bx, by) has no inner
+        wall"""
         for y in range(by, by + 3):
-            for x in range(bx, bx +3):
+            for x in range(bx, bx + 3):
                 if not self.in_bounds(x, y):
                     return False
                 if x < bx + 2 and self.has_wall(x, y, E):
@@ -77,7 +78,7 @@ class MazeGenerator:
                 if y < by + 2 and self.has_wall(x, y, S):
                     return False
         return True
-    
+
     def _creates_open_area(self, x: int, y: int) -> bool:
         """Return True if any 3x3 block containing (x, y) is fully open"""
         for by in range(y - 2, y + 1):
@@ -128,6 +129,8 @@ class MazeGenerator:
             stack.append((nx, ny))
         if not self.perfect:
             self.braid()
+            if self._count_loops() < 2:
+                raise ValueError("maze too small for Pac-Man mode")
 
     def braid(self) -> None:
         """Open extra walls to remove dead ends and create loops"""
@@ -156,17 +159,26 @@ class MazeGenerator:
                 else:
                     break
 
+    def _count_loops(self) -> int:
+        """Return the number of independent loops in the maze"""
+        open_walls = sum(
+            4 - bin(cell).count("1") for row in self.grid for cell in row
+        )
+        cells = self.width * self.height - len(self.pattern)
+        return open_walls // 2 - (cells - 1)
+
     def solve(self, start: tuple[int, int], end: tuple[int, int]) -> str:
         """Return the shortest path from start to end as N/E/S/W letters.
         Args:
             start: Starting cell (x, y)
             end: Target cell (x, y)
-            
+
         Returns:
             The path as a string of N/E/S/W letters
-            
+
         Raises:
-            ValueError: If start or end is outside the maze or inside the '42' pattern
+            ValueError: If start or end is outside the maze or inside the '42'
+            pattern
             """
         for cell in (start, end):
             if not self.in_bounds(cell[0], cell[1]):
@@ -197,5 +209,3 @@ class MazeGenerator:
             cell = prev
         path.reverse()
         return "".join(path)
-    
-
