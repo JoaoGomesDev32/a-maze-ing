@@ -6,9 +6,9 @@ import random
 import sys
 from typing import Protocol
 
-from config_parser import Config, ConfigError, load_config
-from display import WALL_COLORS, build_canvas, render
-from output_writer import OutputError, write_output
+from app.config_parser import Config, ConfigError, load_config
+from app.display import WALL_COLORS, build_canvas, render
+from app.output_writer import OutputError, write_output
 
 
 MENU = (
@@ -72,7 +72,7 @@ def run(config: Config) -> None:
     """Gera, grava o arquivo, desenha e roda o menu"""
     maze, solution = build_maze(config, config.seed)
     if not maze.pattern:
-        print("Warning maze too small, '42' pattern omitted.",
+        print("Warning: maze too small, '42' pattern omitted.",
               file=sys.stderr)
     color, show_path = 0, False
     while True:

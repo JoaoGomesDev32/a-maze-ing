@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from output_writer import OutputError, write_output
+from app.output_writer import OutputError, write_output
 
 
 def test_two_cells(tmp_path: Path) -> None:

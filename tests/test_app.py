@@ -4,7 +4,7 @@ import pytest
 
 import a_maze_ing
 from a_maze_ing import main, make_maze
-from config_parser import Config
+from app.config_parser import Config
 
 
 class FakeMaze:
