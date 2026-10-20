@@ -89,3 +89,29 @@ def test_bridge_passes_perfect_flag() -> None:
     free = 20 * 15 - len(perfect.pattern)
     assert count_passages(perfect.grid) == free - 1
     assert count_passages(playable.grid) > free - 1
+
+
+def test_regenerate_error_keeps_running(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+        capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "o.txt"
+    cfg = tmp_path / "c.txt"
+    cfg.write_text(
+        f"WIDTH=2\nHEIGHT=1\nENTRY=0,0\nEXIT=1,0\n"
+        f"OUTPUT_FILE={out}\nPERFECT=True\n"
+    )
+    calls: list[int | None] = []
+
+    def fake_make(config: Config, seed: int | None) -> FakeMaze:
+        calls.append(seed)
+        if len(calls) == 2:
+            raise ValueError("maze too small for Pac-Man mode")
+        return FakeMaze()
+
+    monkeypatch.setattr(a_maze_ing, "make_maze", fake_make)
+    answers = iter(["1", "4"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+    assert main(["a_maze_ing.py", str(cfg)]) == 0
+    assert "too small" in capsys.readouterr().err
+    assert len(calls) == 2
