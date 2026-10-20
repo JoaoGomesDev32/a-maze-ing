@@ -1,4 +1,4 @@
-from display import build_canvas
+from app.display import build_canvas
 from mazegen.generator import DIRS, LETTERS, MazeGenerator
 
 ENTRY = (0, 0)

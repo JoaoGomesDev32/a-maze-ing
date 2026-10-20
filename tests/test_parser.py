@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from config_parser import ConfigError, build_config, read_pairs
+from app.config_parser import ConfigError, build_config, read_pairs
 
 
 def test_missing_file(tmp_path: Path) -> None:

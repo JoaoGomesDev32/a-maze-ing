@@ -1,4 +1,4 @@
-from display import build_canvas
+from app.display import build_canvas
 
 
 def test_canvas_two_cells() -> None:
