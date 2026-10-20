@@ -37,7 +37,7 @@ class _Engine:
 
     def __init__(self, config: Config, seed: int | None) -> None:
         self._gen = MazeGenerator(config.width, config.height,
-                                 perfect=config, seed=seed)
+                                  perfect=config.perfect, seed=seed)
         self._entry = config.entry
         self._exit = config.exit_
         self._gen.generate()

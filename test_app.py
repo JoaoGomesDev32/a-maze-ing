@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 import a_maze_ing
-from a_maze_ing import main
+from a_maze_ing import main, make_maze
 from config_parser import Config
 
 
@@ -69,3 +69,23 @@ def test_regenerate_calls_make_maze_again(
     assert len(seeds) == 2
     assert seeds[0] is None
     assert isinstance(seeds[1], int)
+
+
+def make_config(perfect: bool) -> Config:
+    """Config 20x15 sem arquivos envolvidos, só para testar a ponte."""
+    return Config(width=20, height=15, entry=(0, 0), exit_=(19, 14),
+                  output_file="unused.txt", perfect=perfect, seed=1)
+
+
+def count_passages(grid: list[list[int]]) -> int:
+    """Conta passagens abertas (só E e S, para contar cada uma uma vez)."""
+    return sum((not cell & 2) + (not cell & 4)
+               for row in grid for cell in row)
+
+
+def test_bridge_passes_perfect_flag() -> None:
+    perfect = make_maze(make_config(True), 1)
+    playable = make_maze(make_config(False), 1)
+    free = 20 * 15 - len(perfect.pattern)
+    assert count_passages(perfect.grid) == free - 1
+    assert count_passages(playable.grid) > free - 1
