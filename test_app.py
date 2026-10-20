@@ -71,16 +71,21 @@ def test_regenerate_calls_make_maze_again(
     assert isinstance(seeds[1], int)
 
 
+def make_config(perfect: bool) -> Config:
+    """Config 20x15 sem arquivos envolvidos, só para testar a ponte."""
+    return Config(width=20, height=15, entry=(0, 0), exit_=(19, 14),
+                  output_file="unused.txt", perfect=perfect, seed=1)
+
+
 def count_passages(grid: list[list[int]]) -> int:
     """Conta passagens abertas (só E e S, para contar cada uma uma vez)."""
-    return sum((not c & 2) + (not c & 4) for row in grid for c in row)
+    return sum((not cell & 2) + (not cell & 4)
+               for row in grid for cell in row)
 
 
 def test_bridge_passes_perfect_flag() -> None:
-    base = dict(width=20, height=15, entry=(0, 0), exit_=(19, 14),
-                output_file="unused.txt", seed=1)
-    perfect = make_maze(Config(perfect=True, **base), 1)  # type: ignore[arg-type]
-    playable = make_maze(Config(perfect=False, **base), 1)  # type: ignore[arg-type]
+    perfect = make_maze(make_config(True), 1)
+    playable = make_maze(make_config(False), 1)
     free = 20 * 15 - len(perfect.pattern)
     assert count_passages(perfect.grid) == free - 1
     assert count_passages(playable.grid) > free - 1
