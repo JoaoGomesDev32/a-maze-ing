@@ -17,12 +17,17 @@ PATTERN_42: list[str] = [
 ]
 
 
+MAX_ATTEMPTS = 10
+
+
 class MazeGenerator:
     """Generate a maze"""
 
     def __init__(self, width: int, height: int,
                  perfect: bool = True,
                  seed: int | None = None) -> None:
+        if width < 1 or height < 1:
+            raise ValueError("width and height must be at least 1")
         self.width = width
         self.height = height
         self.perfect = perfect
@@ -106,8 +111,8 @@ class MazeGenerator:
                     cells.add((ox + col, oy + row))
         return cells
 
-    def generate(self) -> None:
-        """Create a perfect maze with an iterative DFS"""
+    def _carve(self) -> None:
+        """Reset the grid and carve a perfect maze with an iterative DFS"""
         self.grid = [[15] * self.width for _ in range(self.height)]
         self.pattern = self._pattern_cells()
         start = (0, 0)
@@ -127,10 +132,23 @@ class MazeGenerator:
             self.remove_wall(x, y, d)
             visited.add((nx, ny))
             stack.append((nx, ny))
-        if not self.perfect:
+
+    def generate(self) -> None:
+        """Create a maze: a perfect one, or a braided Pac-Man board.
+
+        In Pac-Man mode several attempts are made, all drawn from the same
+        seeded generator (so the result is still reproducible), until the
+        board has at least two loops.
+        """
+        if self.perfect:
+            self._carve()
+            return
+        for _ in range(MAX_ATTEMPTS):
+            self._carve()
             self.braid()
-            if self._count_loops() < 2:
-                raise ValueError("maze too small for Pac-Man mode")
+            if self._count_loops() >= 2:
+                return
+        raise ValueError("maze too small for Pac-Man mode")
 
     def braid(self) -> None:
         """Open extra walls to remove dead ends and create loops"""

@@ -181,3 +181,31 @@ def test_playable_mode_rejects_tiny_maze() -> None:
     gen = MazeGenerator(2, 2, perfect=False, seed=1)
     with pytest.raises(ValueError):
         gen.generate()
+
+
+def loops_of(gen: MazeGenerator) -> int:
+    """Independent loops: passages - (free cells - 1)."""
+    free = gen.width * gen.height - len(gen.pattern)
+    return count_passages(gen.grid) - (free - 1)
+
+
+def test_4x4_playable_mode_is_never_rejected() -> None:
+    for seed in range(1, 201):
+        gen = MazeGenerator(4, 4, perfect=False, seed=seed)
+        gen.generate()
+        assert loops_of(gen) >= 2
+
+
+def test_playable_mode_is_reproducible_even_with_retries() -> None:
+    for seed in range(1, 51):
+        a = MazeGenerator(4, 4, perfect=False, seed=seed)
+        b = MazeGenerator(4, 4, perfect=False, seed=seed)
+        a.generate()
+        b.generate()
+        assert a.grid == b.grid
+
+
+@pytest.mark.parametrize("width, height", [(0, 5), (5, 0), (-1, 5), (5, -3)])
+def test_generator_rejects_non_positive_size(width: int, height: int) -> None:
+    with pytest.raises(ValueError):
+        MazeGenerator(width, height)

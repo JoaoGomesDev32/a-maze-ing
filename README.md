@@ -76,9 +76,11 @@ One `KEY=VALUE` pair per line. Blank lines and lines starting with `#` are ignor
 With `PERFECT=False`, the maze must be large enough to contain at least two loops; very small sizes (e.g. 2x2, 1xN) are rejected with an error. Furthermore, the entry and exit cannot be inside the "42".
 
 The "42" needs at least 9x7 cells; below that it is omitted and a warning is
-printed. In `PERFECT=False` mode, very small sizes can also depend on the
-seed: for example a 4x4 maze is rejected for about 5% of the seeds, and the
-menu option "re-generate" prints the error and keeps the current maze.
+printed. In `PERFECT=False` mode the generator tries up to 10 times (always from
+the same seed, so the result is reproducible) to get a board with at
+least two loops; only sizes that cannot hold them, such as 2x2 or 1xN,
+are rejected. If the menu option "re-generate" is ever rejected, it
+prints the error and keeps the current maze.
 
 Errors reported with a clear message: file missing, a directory, not valid text; line without `=`; empty or duplicated key; missing required key; non-integer or out-of-range values; malformed coordinates; entry equal to exit; invalid `PERFECT`.
 
@@ -104,7 +106,7 @@ The cells of the "42" pattern are marked as visited before the search starts, so
 
 ### Pac-Man mode (`PERFECT=False`): braiding
 
-The generator first builds a perfect maze, then removes its dead ends: for each dead end, it opens one more wall, preferring a neighbour that is also a dead end (fixing two at once). Each opened wall creates a loop. A wall is never opened into the "42" pattern or through the outer border, and any opening that would create a fully open 3x3 area is undone. If the maze is too small to contain at least two loops, generation raises an error.
+The generator first builds a perfect maze, then removes its dead ends: for each dead end, it opens one more wall, preferring a neighbour that is also a dead end (fixing two at once). Each opened wall creates a loop. A wall is never opened into the "42" pattern or through the outer border, and any opening that would create a fully open 3x3 area is undone. If the board still has fewer than two loops, the whole process is repeated (up to 10 attempts, all from the same seeded random generator); if none works, generation raises an error.
 
 With the default settings this produces boards with no real dead ends (only the cells enclosed by the "42" shape remain, which are tolerated). This meets the 'no dead-end' bonus; `tools/maze_analyzer.py` reports these boards as perfectly braided.
 
