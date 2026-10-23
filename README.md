@@ -252,7 +252,7 @@ subject), Claude (see below).
 
 ### How AI was used
 
-Claude was used as a tutor and reviewer, mainly for the program side
+AI was used as a tutor and reviewer, mainly for the program side
 (joagomes):
 
 - Planning: work split, Git workflow, schedule, checklist for the evaluation.
@@ -268,4 +268,13 @@ Claude was used as a tutor and reviewer, mainly for the program side
   sweeps over seeds and sizes with the analyzer.
 - Documentation: drafts of Pull Request descriptions and of this README.
 
-TODO (aimalasi): how AI was used for the engine.
+For the engine (aimalasi), AI was used as a tutor and step-by-step guide:
+
+- Planning: the order of work for the engine (grid and walls, then DFS generation, BFS solving, the "42" pattern, braiding, edge cases, lint and tests) and a checklist of what remained before the evaluation. 
+- Explanations: packages, the grid as a list of rows and why it is accessed as `grid[y][x]`, wall bitmasks, chained comparisons, DFS with an explicit stack versus recursion, BFS with a queue, braiding, the 3x3 open-area check, and counting loops (passages - (cells - 1)).
+- Code: AI provided skeletons and/or code for each step which I filled or typed in, tested and debugged until it worked. I asked for line-by-line explanations of the parts I did not understand.
+- Tests: small scripts to check each step by hand (passage count, same seed gives the same maze, known paths etc.), then extra pytest cases for dead ends, `solve()` and the error cases. Every step was also checked with `maze_analyzer.py`.
+- Debugging: reading tracebacks and analyzer reports to find my own mistakes and fixing `flake8` / `mypy` warnings.
+- Documentation: Drafts of the README sections on the algorithm and the reusable module, which I reviewed and edited.
+
+Everything generated was reviewed, run, and is explained by the team member who owns that part.
