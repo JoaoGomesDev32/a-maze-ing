@@ -38,7 +38,10 @@ mazes is still reproducible from the seed.
 
 ## Errors
 
-- `generate()` raises `ValueError` if `perfect=False` and the maze is too
-  small to contain at least two loops.
+- `MazeGenerator(...)` raises `ValueError` if `width` or `height` is less
+  than 1.
+- `generate()` raises `ValueError` if `perfect=False` and no attempt (up to
+  10, all reproducible from the seed) gives at least two loops, for example
+  in a 2x2 maze.
 - `solve()` raises `ValueError` if a cell is outside the maze or inside
   the "42".
