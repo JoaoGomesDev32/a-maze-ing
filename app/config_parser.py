@@ -35,7 +35,7 @@ def read_pairs(path: str) -> dict[str, str]:
                 key, sep, value = line.partition("=")
                 if not sep:
                     raise ConfigError(f"line {number}: expected KEY=VALUE")
-                key = key.strip()
+                key = key.strip().upper()
                 value = value.strip()
                 if not key:
                     raise ConfigError(f"line {number}: expected KEY")
