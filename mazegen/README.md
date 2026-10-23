@@ -10,27 +10,35 @@ Reusable maze generator. Standard library only, Python 3.10+.
 
     from mazegen import MazeGenerator
 
-    maze = MazeGenerator(20, 15, perfect=True, seed=42)
+    maze = MazeGenerator(20, 15)          # 20x15, random each run
     maze.generate()
-    path = maze.solve((0, 0), (19, 14))
+    path = maze.solve((0, 0), (19, 14))   # e.g. "ESSEN..."
 
-## Parameters
+## Custom parameters
 
-- `width`, `height`: size in cells.
-- `perfect`: `True` builds a perfect maze (one path between any two cells);
-  `False` builds a playable board with loops and no dead ends.
-- `seed`: same seed on a new instance gives the same maze.
+    maze = MazeGenerator(
+        30, 20,           # width, height (in cells)
+        perfect=False,    # True: perfect maze, False: Pac-Man board
+        seed=42,          # same seed -> same maze; None -> random
+    )
+    maze.generate()
 
-## Result
+Calling `generate()` again builds a new maze from scratch; the sequence of
+mazes is still reproducible from the seed.
 
-- `maze.grid[y][x]`: one integer per cell. Bit 0 = North, 1 = East,
-  2 = South, 3 = West; `1` means the wall is closed.
+## Accessing the structure and a solution
+
+- `maze.grid[y][x]`: one integer (0-15) per cell. Bit 0 = North, 1 = East,
+  2 = South, 3 = West; `1` means the wall is closed
+  (`from mazegen.generator import N, E, S, W`).
 - `maze.pattern`: set of `(x, y)` cells of the "42" (empty if it does not fit).
-- `maze.solve(start, end)`: shortest path as a string of `N`, `E`, `S`, `W`.
-  Raises `ValueError` if a cell is outside the maze or inside the "42".
+- `maze.has_wall(x, y, d)`: `True` if the cell has a wall in direction `d`.
+- `maze.solve(start, end)`: shortest path as a string of `N`, `E`, `S`, `W`
+  (`""` if `start == end`).
 
-## Notes
+## Errors
 
-- `generate()` can be called again; it rebuilds the grid from scratch.
-- With `perfect=False`, `generate()` raises `ValueError` if the maze is too
-  small to have at least 2 loops.
+- `generate()` raises `ValueError` if `perfect=False` and the maze is too
+  small to contain at least two loops.
+- `solve()` raises `ValueError` if a cell is outside the maze or inside
+  the "42".

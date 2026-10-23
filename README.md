@@ -36,8 +36,17 @@ Or directly: `python3 a_maze_ing.py config.txt`
 | `make clean` | Removes `__pycache__`, `.mypy_cache`, `.pytest_cache`, `build`, `dist`, `*.egg-info` |
 | `make lint` | `flake8 .` and `mypy .` with the flags required by the subject |
 | `make lint-strict` | `flake8 .` and `mypy . --strict` |
+| `make build` | Builds the `mazegen` package (sdist and wheel in `dist/`) |
 
 Tests: `pytest -q`
+
+`config.txt` is the default (`PERFECT=False`, a playable board);
+`config_perfect.txt` has the same size with `PERFECT=True`. A seed can be set
+with the optional `SEED` key. The output file can be checked with the
+provided analyzer:
+
+    python3 tools/maze_analyzer.py maze.txt                      # perfect or playable?
+    python3 tools/maze_analyzer.py maze.txt --max-dead-ends 0    # no-dead-end bonus
 
 ### Interactive menu
 
@@ -52,7 +61,7 @@ Errors (bad arguments, invalid config, unwritable output) are printed to stderr 
 
 ## Configuration file
 
-One `KEY=VALUE` pair per line. Blank lines and lines starting with `#` are ignored. Spaces around keys and values are ignored. The line is split at the first `=`, so values may contain `=`. Unknown keys are ignored.
+One `KEY=VALUE` pair per line. Blank lines and lines starting with `#` are ignored. Spaces around keys and values are ignored. The line is split at the first `=`, so values may contain `=`. Unknown keys are ignored. Keys are case-insensitive (`width=20` works).
 
 | Key | Required | Description | Example |
 |---|---|---|---|
@@ -65,6 +74,11 @@ One `KEY=VALUE` pair per line. Blank lines and lines starting with `#` are ignor
 | `SEED` | no | Integer seed; without it the maze is random | `SEED=42` |
 
 With `PERFECT=False`, the maze must be large enough to contain at least two loops; very small sizes (e.g. 2x2, 1xN) are rejected with an error. Furthermore, the entry and exit cannot be inside the "42".
+
+The "42" needs at least 9x7 cells; below that it is omitted and a warning is
+printed. In `PERFECT=False` mode, very small sizes can also depend on the
+seed: for example a 4x4 maze is rejected for about 5% of the seeds, and the
+menu option "re-generate" prints the error and keeps the current maze.
 
 Errors reported with a clear message: file missing, a directory, not valid text; line without `=`; empty or duplicated key; missing required key; non-integer or out-of-range values; malformed coordinates; entry equal to exit; invalid `PERFECT`.
 
@@ -92,7 +106,7 @@ The cells of the "42" pattern are marked as visited before the search starts, so
 
 The generator first builds a perfect maze, then removes its dead ends: for each dead end, it opens one more wall, preferring a neighbour that is also a dead end (fixing two at once). Each opened wall creates a loop. A wall is never opened into the "42" pattern or through the outer border, and any opening that would create a fully open 3x3 area is undone. If the maze is too small to contain at least two loops, generation raises an error.
 
-With the default settings this produces boards with no real dead ends (only the cells enclosed by the "42" shape remain, which are tolerated). This meets the 'no dead-end' bonus; maze_analyzer.py reports these boards as perfectly braided.
+With the default settings this produces boards with no real dead ends (only the cells enclosed by the "42" shape remain, which are tolerated). This meets the 'no dead-end' bonus; `tools/maze_analyzer.py` reports these boards as perfectly braided.
 
 ### Shortest path: breadth-first search
 
@@ -105,7 +119,7 @@ The solution is found with BFS, which explores the maze in rings of increasing d
 - **Reproducible**: all random choices come from one `random.Random(seed)` instance, so the same seed always gives the same maze.
 - **A good base for Pac-Man mode**: braiding a perfect maze gives full control over loops and dead ends.
 
-## Reusable codmodule: `mazegen`
+## Reusable module: `mazegen`
 
 The `mazegen` package (`mazegen/generator.py`) contains the whole generation logic in a single class, `MazeGenerator`, with no dependencies outside the standard library. It does not read config files, print, or write files. The program (`a_maze_ing.py`) only talks to it through one function, `make_maze`.
 
@@ -154,6 +168,18 @@ Calling `generate()` again builds a new maze from scratch; the sequence of mazes
 The configuration parser, the writer and the renderer are reusable too but
 are not part of the package.
 
+## Project structure
+
+    a_maze_ing.py        main program (menu, wiring)
+    config.txt           default configuration (PERFECT=False)
+    config_perfect.txt   same size, PERFECT=True
+    Makefile  README.md  LICENSE.md  pyproject.toml
+    mazegen-1.0.0-py3-none-any.whl   the reusable package
+    mazegen/             reusable maze generator (MazeGenerator)
+    app/                 config parser, terminal renderer, output writer
+    tests/               pytest tests
+    tools/               maze_analyzer.py (provided by the subject)
+
 ## Technical choices
 
 - The configuration is read in two stages: syntax (`read_pairs`) and
@@ -174,28 +200,42 @@ are not part of the package.
 
 **Roles**
 - joagomes: repository and Git workflow, configuration parser, output
-  writer, terminal renderer, interactive menu, Makefile, packaging, license.
+  writer, terminal renderer, interactive menu, Makefile, packaging, license,
+  tests.
 - aimalasi: maze engine (`MazeGenerator`): generation, BFS solver, "42"
   pattern, non-perfect mode.
 
 **Planning and how it evolved**
-- Initial plan: parser/writer/renderer and engine in parallel, integration
-  and validation with `maze_analyzer.py`, submission around 21 October.
-- TODO: how it actually evolved until the end.
+- Initial plan: parser, writer and renderer on one side and the engine on the
+  other, built in parallel against an agreed contract (coordinates `(x, y)`,
+  `grid[y][x]`, bit layout); a first gate around 14 October with the perfect
+  maze validated; submission around 21 October.
+- The perfect maze, the BFS solver and the "42" pattern landed between 14 and
+  16 October, the non-perfect mode right after. The program was connected to
+  the real engine on 18-20 October, which exposed a bug (the `PERFECT` flag
+  never reached the generator). Rules for small mazes, packaging and the
+  folder restructure followed.
+- Submission moved to the week of 26 October, to leave room for review and
+  for a retry if an evaluation fails.
 
 **What worked well**
-- Tests written alongside each module.
-- Agreeing early on a contract (coordinates `(x, y)`, `grid[y][x]`, bit
-  layout) so the parts could be built in parallel.
-- Pull Requests with review for part of the work.
+- Agreeing on a contract early, so both parts could be built in parallel.
+- Using `tools/maze_analyzer.py` as an independent check: sweeps over many
+  seeds and sizes found the small-maze cases.
+- Tests next to each module, and Pull Requests with review for most of the
+  work.
 
 **What could be improved**
-- Some commits went directly to `main` without review.
-- Lint was not run before every commit, so errors accumulated.
-- TODO: final retrospective.
+- Some work went straight to `main` without a Pull Request, and a few Pull
+  Requests were merged without waiting for the review.
+- The program was connected to the real engine late; a thin stub of it
+  earlier would have exposed the `PERFECT` bug sooner.
+- Lint was left for the end in some modules, and scripts named `test_*.py`
+  broke pytest until they were turned into real tests.
 
 **Tools**: Python 3.10+, flake8, mypy, pytest, setuptools/build, Git and
-GitHub, GNU Make, VS Code (WSL), the provided `maze_analyzer.py`.
+GitHub, GNU Make, VS Code (WSL), `tools/maze_analyzer.py` (provided by the
+subject), Claude (see below).
 
 ## Resources
 
@@ -210,18 +250,20 @@ GitHub, GNU Make, VS Code (WSL), the provided `maze_analyzer.py`.
 
 ### How AI was used
 
-TODO: review this list and keep only what is true.
+Claude was used as a tutor and reviewer, mainly for the program side
+(joagomes):
 
-- Claude was used to plan the work split, the Git workflow and the schedule.
-- It explained concepts (bit masks, BFS/DFS, context managers, pytest
-  fixtures and parametrize, packaging).
-- It proposed code skeletons with gaps that I filled, for the config parser,
-  the renderer and the main program; some helper functions and files
-  (`build_config` helpers, `write_output`, `Makefile`, `pyproject.toml`,
-  `LICENSE.md`) were drafted by it, then typed, adapted and tested by me.
-- It helped read failing tests, `flake8` and `mypy` output.
-- It drafted Pull Request descriptions and this README structure.
-- TODO (aimalasi): how AI was used for the engine.
+- Planning: work split, Git workflow, schedule, checklist for the evaluation.
+- Explanations: bit masks, DFS and BFS, context managers, pytest fixtures and
+  parametrize, packaging.
+- Code: it proposed skeletons with gaps that I filled (config parser,
+  renderer, main program); some parts were drafted by it and then typed,
+  adapted and tested by me (the `build_config` helpers, `write_output`, the
+  `Makefile`, `pyproject.toml`, `LICENSE.md`, the `_Engine` adapter).
+- Tests: it proposed test cases; I ran them and checked that the important
+  ones fail without the fix (for example the `PERFECT` flag bug).
+- Debugging: reading failing tests and `flake8` / `mypy` output, and the
+  sweeps over seeds and sizes with the analyzer.
+- Documentation: drafts of Pull Request descriptions and of this README.
 
-Everything generated was reviewed, run, and is explained by the team member
-who owns that part.
+TODO (aimalasi): how AI was used for the engine.
