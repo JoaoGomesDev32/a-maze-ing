@@ -2,7 +2,7 @@ PYTHON = python3
 MAIN = a_maze_ing.py
 CONFIG = config.txt
 
-.PHONY: install run debug clean lint lint-strict
+.PHONY: install run debug clean lint lint-strict build
 
 install:
 	pip install flake8 mypy pytest build
@@ -24,3 +24,6 @@ lint:
 lint-strict:
 	flake8 .
 	mypy . --strict
+
+build:
+	python -m build

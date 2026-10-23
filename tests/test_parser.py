@@ -94,3 +94,16 @@ def test_missing_key_is_named() -> None:
 def test_invalid_values(key: str, value: str) -> None:
     with pytest.raises(ConfigError):
         build_config({**VALID, key: value})
+
+
+def test_lowercase_keys_accepted(tmp_path: Path) -> None:
+    cfg = tmp_path / "lower.txt"
+    cfg.write_text("width=20\nHeight = 15\n")
+    assert read_pairs(str(cfg)) == {"WIDTH": "20", "HEIGHT": "15"}
+
+
+def test_duplicate_key_ignores_case(tmp_path: Path) -> None:
+    cfg = tmp_path / "dup.txt"
+    cfg.write_text("WIDTH=1\nwidth=2\n")
+    with pytest.raises(ConfigError):
+        read_pairs(str(cfg))

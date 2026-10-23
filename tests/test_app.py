@@ -115,3 +115,26 @@ def test_regenerate_error_keeps_running(
     assert main(["a_maze_ing.py", str(cfg)]) == 0
     assert "too small" in capsys.readouterr().err
     assert len(calls) == 2
+
+
+def test_output_file_path_walks_from_entry_to_exit(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    out = tmp_path / "maze.txt"
+    cfg = tmp_path / "c.txt"
+    cfg.write_text(
+        f"WIDTH=20\nHEIGHT=15\nENTRY=0,0\nEXIT=19,14\n"
+        f"OUTPUT_FILE={out}\nPERFECT=False\nSEED=3\n"
+    )
+    monkeypatch.setattr("builtins.input", lambda prompt="": "4")
+    assert main(["a_maze_ing.py", str(cfg)]) == 0
+    lines = out.read_text().split("\n")
+    grid = [[int(c, 16) for c in row] for row in lines[:15]]
+    x, y = map(int, lines[16].split(","))
+    end_x, end_y = map(int, lines[17].split(","))
+    moves = {"N": (1, 0, -1), "E": (2, 1, 0), "S": (4, 0, 1), "W": (8, -1, 0)}
+    for letter in lines[18]:
+        bit, dx, dy = moves[letter]
+        assert not grid[y][x] & bit
+        x, y = x + dx, y + dy
+    assert (x, y) == (end_x, end_y)
